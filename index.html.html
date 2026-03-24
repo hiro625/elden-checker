@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ELDEN RING 4Char Checker</title>
+    <style>
+        :root {
+            --bg-color: #0d0d0d;
+            --card-bg: #1a1a1a;
+            --text-color: #d1c4a9;
+            --accent-color: #c2a35d;
+            --border-color: #333;
+            --tab-bg: #252525;
+        }
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            margin: 0;
+            padding: 0;
+            -webkit-tap-highlight-color: transparent;
+            padding-bottom: env(safe-area-inset-bottom);
+        }
+
+        /* ヘッダー（キャラ切り替え） */
+        .header {
+            position: sticky;
+            top: 0;
+            background-color: var(--bg-color);
+            z-index: 100;
+            border-bottom: 1px solid var(--border-color);
+        }
+        .char-tabs {
+            display: flex;
+            background-color: var(--tab-bg);
+        }
+        .tab-btn {
+            flex: 1;
+            padding: 15px 0;
+            background: none;
+            border: none;
+            color: #888;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+        }
+        .tab-btn.active {
+            color: var(--accent-color);
+            border-bottom-color: var(--accent-color);
+            background-color: var(--card-bg);
+        }
+
+        /* カテゴリ切り替え */
+        .category-tabs {
+            display: flex;
+            overflow-x: auto; /* 横スクロール可能に */
+            padding: 10px;
+            gap: 10px;
+            -webkit-overflow-scrolling: touch;
+        }
+        .cat-btn {
+            flex: 0 0 auto;
+            padding: 8px 15px;
+            background-color: var(--card-bg);
+            border: 1px solid var(--border-color);
+            color: var(--text-color);
+            border-radius: 20px;
+            font-size: 0.85rem;
+        }
+        .cat-btn.active {
+            background-color: var(--accent-color);
+            color: #000;
+            border-color: var(--accent-color);
+        }
+
+        /* コンテンツエリア */
+        .content {
+            padding: 10px 15px;
+        }
+        .counter {
+            text-align: right;
+            font-size: 0.85rem;
+            color: #888;
+            margin-bottom: 10px;
+        }
+
+        /* アイテム行 */
+        .item-list { padding-bottom: 20px; }
+        .item-row {
+            display: flex;
+            align-items: center;
+            background: var(--card-bg);
+            margin-bottom: 5px;
+            border-radius: 8px;
+            border: 1px solid var(--border-color);
+            min-height: 50px;
+            padding: 0 10px;
+        }
+        
+        /* 1個・2個チェック用のコンテナ */
+        .check-group {
+            display: flex;
+            gap: 5px;
+            margin-right: 15px;
+        }
+
+        /* カスタムチェックボックス */
+        .check-container {
+            position: relative;
+            width: 28px;
+            height: 28px;
+        }
+        .check-container input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+        .checkmark {
+            position: absolute;
+            top: 0;
+            left: 0;
+            height: 28px;
+            width: 28px;
+            background-color: #333;
+            border-radius: 4px;
+            border: 1px solid #444;
+        }
+        .checkmark:after {
+            content: "";
+            position: absolute;
+            display: none;
+            left: 10px;
+            top: 5px;
+            width: 6px;
+            height: 12px;
+            border: solid #000;
+            border-width: 0 3px 3px 0;
+            transform: rotate(45deg);
+        }
+        /* 1個目のチェック色 */
+        .check-container input:checked + .checkmark {
+            background-color: var(--accent-color);
+        }
+        /* 2個目のチェック色（少し変える） */
+        .check-container.count-2 input:checked + .checkmark {
+            background-color: #a3894e;
+        }
+        .check-container input:checked + .checkmark:after {
+            display: block;
+        }
+
+        label {
+            flex-grow: 1;
+            font-size: 15px;
+            display: flex;
+            align-items: center;
+            height: 100%;
+            cursor: pointer;
+        }
+        .item-row.is-captured-all label {
+            color: #555;
+            text-decoration: line-through;
+        }
+        
+        /* 非表示クラス */
+        .hidden { display: none !important; }
+
+    </style>
+</head>
+<body>
+
+<div class="header">
+    <div class="char-tabs">
+        <button class="tab-btn active" onclick="switchChar(1)">Char 1</button>
+        <button class="tab-btn" onclick="switchChar(2)">Char 2</button>
+        <button class="tab-btn" onclick="switchChar(3)">Char 3</button>
+        <button class="tab-btn" onclick="switchChar(4)">Char 4</button>
+    </div>
+    
+    <div class="category-tabs" id="categoryTabs">
+        </div>
+</div>
+
+<div class="content">
+    <div class="counter">所持: <span id="count">0</span> / 全体: <span id="total">0</span></div>
+    <div class="item-list" id="itemList"></div>
+</div>
+
+<script>
+    // --- データ部 ---
+    // ※今後、神攻略Wikiに基づいてここを拡充します
+    const masterList = {
+        "gesture": {
+            name: "ジェスチャー",
+            target: 1, // 1つ集めればOK
+            items: ["前を指差す", "上を指差す", "下を指差す", "待て", "落ち着け", "手を振る", "手招き", "よっ", "歓迎", "拍手", "ぐっ", "跳ねる歓喜", "両手歓喜", "くるっと回る", "考える頷き", "指鳴らし", "エイエイオー", "オーオーオー", "手合わせ所望", "一礼", "お辞儀", "仰せのままに", "感謝を", "カーテシー", "恭しい一礼", "我が王よ", "貴方と共に", "母よ", "貴公、何用だ", "剣に誓って", "ホスローの誓い", "我が内に炎あれ", "リングのポーズ", "ミケラのリング", "叡智", "祈り", "魅せられた祈り", "恍惚", "内なる律", "外なる律", "黄金律全姿", "二本指", "土下座", "命乞い", "あぐら", "ぐっすりあぐら", "片膝座り", "横座り", "へたり込み", "パッチ座り", "丸くなる", "大の字"]
+        },
+        "glintstone_staff": {
+            name: "輝石の杖（試験実装）",
+            target: 2, // 2つ集める（周回用）
+            items: ["カリアの輝石杖", "カリアの王笏", "死王子の杖"]
+        }
+    };
+
+    // --- システム部 ---
+    const storageKeyPrefix = 'elden_4char_v1_';
+    let currentChar = 1;
+    let currentCategory = "gesture";
+    let saveData = {};
+
+    // 初期化
+    function init() {
+        renderCategoryTabs();
+        loadData(currentChar);
+        renderItemList();
+    }
+
+    // データ読み込み
+    function loadData(charNum) {
+        const key = storageKeyPrefix + 'c' + charNum;
+        saveData = JSON.parse(localStorage.getItem(key)) || {};
+    }
+
+    // データ保存
+    function saveDataToStorage() {
+        const key = storageKeyPrefix + 'c' + currentChar;
+        localStorage.setItem(key, JSON.stringify(saveData));
+        updateCounter();
+    }
+
+    // キャラ切り替え
+    function switchChar(charNum) {
+        currentChar = charNum;
+        // UI更新
+        document.querySelectorAll('.tab-btn').forEach((btn, i) => {
+            btn.classList.toggle('active', i === (charNum - 1));
+        });
+        loadData(charNum);
+        renderItemList();
+    }
+
+    // カテゴリ切り替え
+    function switchCategory(catKey) {
+        currentCategory = catKey;
+        // UI更新
+        document.querySelectorAll('.cat-btn').forEach(btn => {
+            btn.classList.toggle('active', btn.dataset.cat === catKey);
+        });
+        renderItemList();
+    }
+
+    // カテゴリタブの生成
+    function renderCategoryTabs() {
+        const container = document.getElementById('categoryTabs');
+        Object.keys(masterList).forEach((key, index) => {
+            const cat = masterList[key];
+            const btn = document.createElement('button');
+            btn.className = `cat-btn ${index === 0 ? 'active' : ''}`;
+            btn.textContent = cat.name;
+            btn.dataset.cat = key;
+            btn.onclick = () => switchCategory(key);
+            container.appendChild(btn);
+        });
+    }
+
+    // アイテムリストの生成
+    function renderItemList() {
+        const container = document.getElementById('itemList');
+        container.innerHTML = ''; // クリア
+        
+        const catData = masterList[currentCategory];
+        const targetCount = catData.target;
+        
+        // カテゴリごとの保存データがない場合は初期化
+        if (!saveData[currentCategory]) {
+            saveData[currentCategory] = {};
+        }
+
+        catData.items.forEach((itemName) => {
+            const row = document.createElement('div');
+            row.className = 'item-row';
+            
+            // 所持数（0, 1, or 2）
+            const currentOwnedCount = saveData[currentCategory][itemName] || 0;
+            
+            // 目標数集まったか判定
+            if (currentOwnedCount >= targetCount) {
+                row.classList.add('is-captured-all');
+            }
+
+            // チェックボックス部分のHTML生成
+            let checksHtml = '<div class="check-group">';
+            for(let i=1; i<=targetCount; i++) {
+                checksHtml += `
+                    <label class="check-container ${i===2?'count-2':''}">
+                        <input type="checkbox" 
+                               data-item="${itemName}" 
+                               data-index="${i}" 
+                               ${currentOwnedCount >= i ? 'checked' : ''} 
+                               onchange="handleCheck(this)">
+                        <span class="checkmark"></span>
+                    </label>
+                `;
+            }
+            checksHtml += '</div>';
+
+            row.innerHTML = `
+                ${checksHtml}
+                <label>${itemName}</label>
+            `;
+            
+            container.appendChild(row);
+        });
+
+        updateCounter();
+    }
+
+    // チェック処理
+    function handleCheck(input) {
+        const itemName = input.dataset.item;
+        const checkIndex = parseInt(input.dataset.index);
+        const row = input.closest('.item-row');
+        const catData = masterList[currentCategory];
+        
+        // 現在の行のチェックボックスを取得
+        const rowChecks = row.querySelectorAll('input[type="checkbox"]');
+        
+        let newCount = 0;
+        if (catData.target === 1) {
+            // ジェスチャーなどの1個目標
+            newCount = input.checked ? 1 : 0;
+        } else {
+            // 武器などの2個目標。連動させる（2個目をチェックしたら1個目もオン）
+            if (checkIndex === 2 && input.checked) {
+                rowChecks[0].checked = true; // 1個目をオン
+            } else if (checkIndex === 1 && !input.checked) {
+                rowChecks[1].checked = false; // 2個目をオフ
+            }
+            
+            // 実際のチェック状態から数をカウント
+            rowChecks.forEach(cb => { if(cb.checked) newCount++; });
+        }
+
+        // データを更新して保存
+        saveData[currentCategory][itemName] = newCount;
+        
+        // 見た目の更新
+        if (newCount >= catData.target) {
+            row.classList.add('is-captured-all');
+        } else {
+            row.classList.remove('is-captured-all');
+        }
+
+        saveDataToStorage();
+    }
+
+    // カウンター更新
+    function updateCounter() {
+        const catData = masterList[currentCategory];
+        const currentCatSave = saveData[currentCategory] || {};
+        
+        let ownedItems = 0;
+        catData.items.forEach(itemName => {
+            if ((currentCatSave[itemName] || 0) >= catData.target) {
+                ownedItems++;
+            }
+        });
+
+        document.getElementById('count').textContent = ownedItems;
+        document.getElementById('total').textContent = catData.items.length;
+    }
+
+    // 実行
+    init();
+
+</script>
+</body>
+</html>
